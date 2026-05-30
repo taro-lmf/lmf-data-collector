@@ -45,7 +45,7 @@ def main(args: argparse.Namespace):
     rows = table.find_all("tr")
     
     # 💡 2. データ構造をマトリクス（辞書）からリスト（配列）に変更
-    csv_headers = ["秘伝名", "効果/付与条件", "おすすめ度"]
+    csv_headers = ["秘伝名", "効果", "付与条件", "おすすめ度"]
     
     for row in rows:
         # data-col1 属性を持つデータ行だけをループ処理
@@ -59,15 +59,25 @@ def main(args: argparse.Namespace):
         # ② 効果/付与条件（<br> や <hr> を本物の改行コードに変換）
         effect_td = row.find_all("td")[1] if len(row.find_all("td")) > 1 else None
         if effect_td:
-            for br in effect_td.find_all(["br", "hr"]):
+            for br in effect_td.find_all(["br"]):
                 br.replace_with("\n")
-            effect_text = effect_td.get_text(strip=True)
+            for hr in effect_td.find_all("hr"):
+                hr.replace_with("\n")
+            effect_text_and_conditions = effect_td.get_text()
         else:
-            effect_text = row.get("data-col2", "").strip()
+            effect_text_and_conditions = row.get("data-col2", "").strip()
+
+        # 効果と付与条件を分割（改行で区切る）
+        if "\n【付与条件】\n" in effect_text_and_conditions:
+            effect_text, effect_condition = map(str.strip, effect_text_and_conditions.split("\n【付与条件】\n", 1))
+        else:
+            effect_text = effect_text_and_conditions
+            effect_condition = ""
+
 
         # ③ おすすめ度（imgタグの alt属性 からランクを抜き出す）
         recommend_td = row.find_all("td")[2] if len(row.find_all("td")) > 2 else None
-        rank_text = "不明"
+        rank_text = ""
         if recommend_td:
             img = recommend_td.find("img")
             if img and img.has_attr("alt"):
@@ -80,7 +90,8 @@ def main(args: argparse.Namespace):
         # 1行ずつのデータを辞書形式で追加
         extracted_data.append({
             "秘伝名": hiden_name,
-            "効果/付与条件": effect_text,
+            "効果": effect_text,
+            "付与条件": effect_condition,
             "おすすめ度": rank_text
         })
 
